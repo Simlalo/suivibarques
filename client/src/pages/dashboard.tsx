@@ -12,7 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
-  Copy
+  Copy,
+  User
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,6 +58,7 @@ export default function Dashboard() {
   
   // Filters
   const [selectedProprietaire, setSelectedProprietaire] = useState<string>("all");
+  const [proprietaireSearch, setProprietaireSearch] = useState<string>("");
   const [barqueFilter, setBarqueFilter] = useState<string>("");
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
@@ -150,6 +152,11 @@ export default function Dashboard() {
 
     if (selectedProprietaire && selectedProprietaire !== "all") {
       data = data.filter(item => item['Propriétaire'] === selectedProprietaire);
+    }
+
+    if (proprietaireSearch) {
+      const lowerPropSearch = proprietaireSearch.toLowerCase();
+      data = data.filter(item => item['Propriétaire'].toLowerCase().includes(lowerPropSearch));
     }
 
     if (barqueFilter) {
@@ -311,12 +318,12 @@ export default function Dashboard() {
           </div>
           
           <Card className="p-6 bg-white shadow-sm border-slate-200">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700">Propriétaire</label>
+                <label className="text-sm font-medium text-slate-700">Liste Propriétaires</label>
                 <Select value={selectedProprietaire} onValueChange={setSelectedProprietaire}>
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Tous les propriétaires" />
+                    <SelectValue placeholder="Sélectionner..." />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tous les propriétaires</SelectItem>
@@ -328,12 +335,26 @@ export default function Dashboard() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700">Recherche (Barque/Matricule)</label>
+                <label className="text-sm font-medium text-slate-700">Recherche Propriétaire</label>
+                <div className="relative">
+                  <User className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                  <Input
+                    type="text"
+                    placeholder="Nom..."
+                    className="pl-9"
+                    value={proprietaireSearch}
+                    onChange={(e) => setProprietaireSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-700">Recherche Barque</label>
                 <div className="relative">
                   <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
                   <Input
                     type="text"
-                    placeholder="ex: 123-456 ou Nom"
+                    placeholder="Matricule ou nom..."
                     className="pl-9"
                     value={barqueFilter}
                     onChange={(e) => setBarqueFilter(e.target.value)}
