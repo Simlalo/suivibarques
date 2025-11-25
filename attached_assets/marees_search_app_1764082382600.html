@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maree Search App</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; }
+        h1 { color: #333; }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .control-group label {
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        .control-group input[type="file"],
+        .control-group select,
+        .control-group input[type="date"],
+        .control-group input[type="text"] {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+        table { 
+            border-collapse: collapse; 
+            width: 100%; 
+            margin-top: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        th, td { 
+            border: 1px solid #ddd; 
+            padding: 10px; 
+            text-align: left;
+        }
+        th { 
+            background-color: #4CAF50; 
+            color: white; 
+            font-weight: bold;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        tr:hover {
+            background-color: #f1f1f1;
+        }
+        .row-count {
+            margin-top: 10px;
+            font-weight: bold;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Suivi des Marées - Recherche par Propriétaire</h1>
+
+    <div class="controls">
+        <div class="control-group">
+            <label for="proprietairesFileInput">Charger Propriétaires (CSV):</label>
+            <input type="file" id="proprietairesFileInput" accept=".csv">
+        </div>
+        <div class="control-group">
+            <label for="historiqueFileInput">Charger Historique Marées (CSV):</label>
+            <input type="file" id="historiqueFileInput" accept=".csv">
+        </div>
+        <div class="control-group">
+            <label for="proprietaireSelect">Filtrer par Propriétaire:</label>
+            <select id="proprietaireSelect" multiple></select>
+        </div>
+        <div class="control-group">
+            <label for="barqueInput">Filtrer par Barque (Matricule):</label>
+            <input type="text" id="barqueInput">
+        </div>
+        <div class="control-group">
+            <label>Filtrer par Date:</label>
+            <div>
+                <label for="startDate">De:</label>
+                <input type="date" id="startDate">
+                <label for="endDate">à:</label>
+                <input type="date" id="endDate">
+            </div>
+        </div>
+    </div>
+
+    <div class="row-count">
+        Nombre de résultats: <span id="currentRowCount">0</span>
+    </div>
+
+    <table id="resultsTable">
+        <thead>
+            <tr>
+                <th>Barque</th>
+                <th>Matricule</th>
+                <th>Date Marée</th>
+                <th>Propriétaire</th>
+            </tr>
+        </thead>
+        <tbody>
+        </tbody>
+    </table>
+
+    <script>
+        const proprietairesFileInput = document.getElementById('proprietairesFileInput');
+        const historiqueFileInput = document.getElementById('historiqueFileInput');
+        const proprietaireSelect = document.getElementById('proprietaireSelect');
+        const resultsTable = document.getElementById('resultsTable').getElementsByTagName('tbody')[0];
+        const startDateInput = document.getElementById('startDate');
+        const endDateInput = document.getElementById('endDate');
+        const barqueInput = document.getElementById('barqueInput');
+        const currentRowCountSpan = document.getElementById('currentRowCount');
+
+        let proprietairesData = [];
+        let historiqueData = [];
+        let mergedData = [];
+
+        proprietairesFileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const text = e.target.result;
+                processProprietairesData(text);
+                if (historiqueData.length > 0) {
+                    mergeAndDisplayData();
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        historiqueFileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const text = e.target.result;
+                processHistoriqueData(text);
+                if (proprietairesData.length > 0) {
+                    mergeAndDisplayData();
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        function processProprietairesData(csvText) {
+            const lines = csvText.split('\n').filter(line => line.trim() !== '');
+            const headers = lines[0].split(',').map(header => header.trim());
+            proprietairesData = lines.slice(1).map(line => {
+                const values = line.split(',');
+                let obj = {};
+                headers.forEach((header, i) => {
+                    obj[header] = values[i] ? values[i].trim() : '';
+                });
+                return obj;
+            });
+        }
+
+        function processHistoriqueData(csvText) {
+            const lines = csvText.split('\n').filter(line => line.trim() !== '');
+            historiqueData = lines.map(line => {
+                const values = line.split(';');
+				const dateParts = values[1] ? values[1].trim().split('/') : [];
+                return {
+                    'Matricule': values[0] ? values[0].trim() : '',
+                    'DateMaree': values[1] ? values[1].trim() : '',
+                    'Mois': parseInt(dateParts[0], 10) || '',
+                    'Annee': parseInt(dateParts[1], 10) || ''
+                };
+            });
+        }
+
+        function mergeAndDisplayData() {
+            mergedData = [];
+            historiqueData.forEach(h => {
+                const proprietaire = proprietairesData.find(p => p['Matricule'] === h['Matricule']);
+                if (proprietaire) {
+                    mergedData.push({
+                        'Barque': proprietaire['Barque'],
+                        'Matricule': h['Matricule'],
+                        'DateMaree': h['DateMaree'],
+                        'Propriétaire': proprietaire['Propriétaire'],
+						'Mois': h.Mois,
+                        'Annee': h.Annee
+                    });
+                }
+            });
+            populateProprietaires(mergedData);
+            applyFilters();
+        }
+
+
+        function populateProprietaires(data) {
+            const proprietaires = [...new Set(data.map(item => item['Propriétaire']))];
+            proprietaireSelect.innerHTML = '<option value="">Tous</option>';
+            proprietaires.forEach(p => {
+                if (p) {
+                    const option = document.createElement('option');
+                    option.value = p;
+                    option.textContent = p;
+                    proprietaireSelect.appendChild(option);
+                }
+            });
+        }
+
+        function displayData(filteredData) {
+            resultsTable.innerHTML = '';
+            filteredData.forEach(item => {
+                const row = resultsTable.insertRow();
+                row.insertCell().textContent = item['Barque'] || '';
+                row.insertCell().textContent = item['Matricule'] || '';
+                row.insertCell().textContent = item['DateMaree'] || '';
+                row.insertCell().textContent = item['Propriétaire'] || '';
+            });
+            currentRowCountSpan.textContent = filteredData.length;
+        }
+
+        function applyFilters() {
+            const selectedProprietaires = Array.from(proprietaireSelect.selectedOptions).map(option => option.value);
+            const barqueFilter = barqueInput.value.toLowerCase();
+            const startDate = startDateInput.value ? new Date(startDateInput.value) : null;
+            const endDate = endDateInput.value ? new Date(endDateInput.value) : null;
+
+            if (startDate) startDate.setHours(0, 0, 0, 0);
+            if (endDate) endDate.setHours(23, 59, 59, 999);
+
+            let filteredData = mergedData;
+
+            if (selectedProprietaires.length > 0 && !selectedProprietaires.includes("")) {
+                filteredData = filteredData.filter(item => selectedProprietaires.includes(item['Propriétaire']));
+            }
+
+            if (barqueFilter) {
+                filteredData = filteredData.filter(item => item['Matricule'].toLowerCase().includes(barqueFilter));
+            }
+
+            if (startDate && endDate) {
+                filteredData = filteredData.filter(item => {
+                    const itemDate = new Date(item.Annee, item.Mois - 1, 1); // Day is 1 to avoid issues with month lengths
+                    return itemDate >= startDate && itemDate <= endDate;
+                });
+            } else if (startDate) {
+                filteredData = filteredData.filter(item => {
+                    const itemDate = new Date(item.Annee, item.Mois - 1, 1);
+                    return itemDate >= startDate;
+                });
+            } else if (endDate) {
+                filteredData = filteredData.filter(item => {
+                    const itemDate = new Date(item.Annee, item.Mois - 1, 1);
+                    return itemDate <= endDate;
+                });
+            }
+
+            displayData(filteredData);
+        }
+
+        proprietaireSelect.addEventListener('change', applyFilters);
+        barqueInput.addEventListener('input', applyFilters);
+        startDateInput.addEventListener('change', applyFilters);
+        endDateInput.addEventListener('change', applyFilters);
+    </script>
+	
+	</body>
+</html>
