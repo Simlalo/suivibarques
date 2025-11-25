@@ -11,7 +11,8 @@ import {
   RefreshCw,
   ChevronLeft,
   ChevronRight,
-  Database
+  Database,
+  Copy
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { useToast } from "@/hooks/use-toast";
 
 interface Proprietaire {
   [key: string]: string;
@@ -48,6 +50,7 @@ interface MergedData {
 }
 
 export default function Dashboard() {
+  const { toast } = useToast();
   const [proprietairesData, setProprietairesData] = useState<Proprietaire[]>([]);
   const [historiqueData, setHistoriqueData] = useState<Historique[]>([]);
   const [mergedData, setMergedData] = useState<MergedData[]>([]);
@@ -71,6 +74,10 @@ export default function Dashboard() {
         const data = results.data as Proprietaire[];
         console.log("Proprietaires loaded:", data.length);
         setProprietairesData(data);
+        toast({
+          title: "Fichier Propriétaires chargé",
+          description: `${data.length} propriétaires importés avec succès.`,
+        });
       },
     });
   };
@@ -103,6 +110,10 @@ export default function Dashboard() {
       
       console.log("Historique loaded:", data.length);
       setHistoriqueData(data);
+      toast({
+        title: "Historique chargé",
+        description: `${data.length} entrées d'historique importées.`,
+      });
     };
     reader.readAsText(file);
   };
@@ -183,6 +194,36 @@ export default function Dashboard() {
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
+
+  const handleCopyData = () => {
+    if (filteredData.length === 0) {
+      toast({
+        title: "Aucune donnée",
+        description: "Il n'y a aucune donnée à copier.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Format suitable for WhatsApp/SMS
+    const textToCopy = filteredData.map(item => 
+      `⛵ *${item.Barque}* (${item.Matricule})\n📅 ${item.DateMaree}\n👤 ${item.Propriétaire}`
+    ).join("\n\n------------------\n\n");
+
+    navigator.clipboard.writeText(textToCopy).then(() => {
+      toast({
+        title: "Copié dans le presse-papier",
+        description: `${filteredData.length} résultats prêts à être collés (WhatsApp/SMS).`,
+        duration: 3000,
+      });
+    }).catch(err => {
+      toast({
+        title: "Erreur de copie",
+        description: "Impossible de copier les données.",
+        variant: "destructive",
+      });
+    });
+  };
 
   return (
     <div className="min-h-screen bg-slate-50/50 p-6 md:p-8 font-sans text-slate-900">
@@ -326,6 +367,13 @@ export default function Dashboard() {
                 {filteredData.length} trouvés
               </Badge>
             </h3>
+            
+            {filteredData.length > 0 && (
+              <Button variant="outline" onClick={handleCopyData} className="gap-2 text-emerald-600 border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700">
+                <Copy className="w-4 h-4" />
+                Copier pour WhatsApp
+              </Button>
+            )}
           </div>
 
           <div className="rounded-md border border-slate-200 bg-white overflow-hidden shadow-sm">
@@ -336,8 +384,7 @@ export default function Dashboard() {
                     <th className="px-6 py-4">Barque</th>
                     <th className="px-6 py-4">Matricule</th>
                     <th className="px-6 py-4">Propriétaire</th>
-                    <th className="px-6 py-4">Date Marée</th>
-                    <th className="px-6 py-4 text-right">Mois/Année</th>
+                    <th className="px-6 py-4 text-right">Date Marée</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -350,15 +397,12 @@ export default function Dashboard() {
                         </td>
                         <td className="px-6 py-4 text-slate-600 font-mono text-xs">{item.Matricule}</td>
                         <td className="px-6 py-4 text-slate-900">{item.Propriétaire}</td>
-                        <td className="px-6 py-4 text-slate-600">{item.DateMaree}</td>
-                        <td className="px-6 py-4 text-right text-slate-500">
-                          {item.Mois}/{item.Annee}
-                        </td>
+                        <td className="px-6 py-4 text-right text-slate-600">{item.DateMaree}</td>
                       </tr>
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={5} className="px-6 py-12 text-center text-slate-400">
+                      <td colSpan={4} className="px-6 py-12 text-center text-slate-400">
                         {mergedData.length === 0 
                           ? "Veuillez charger les fichiers CSV pour commencer." 
                           : "Aucun résultat ne correspond à vos filtres."}
