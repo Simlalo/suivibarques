@@ -83,10 +83,24 @@ export default function Dashboard() {
       complete: (results) => {
         const data = results.data as Proprietaire[];
         console.log("Proprietaires loaded:", data.length);
-        setProprietairesData(data);
+        
+        // Filter out empty rows where Matricule or Propriétaire might be missing
+        const validData = data.filter(p => {
+           // Check if the object has at least one meaningful key-value pair
+           const keys = Object.keys(p);
+           if (keys.length === 0) return false;
+           
+           // Check if "Matricule" or "Propriétaire" (or variants) exist
+           const hasMatricule = p['Matricule'] || Object.values(p)[1]; // Index 1 is often Matricule based on CSV structure
+           // We need to be lenient, maybe just check if it has some values
+           return hasMatricule && hasMatricule.trim() !== '';
+        });
+
+        console.log("Valid Proprietaires:", validData.length);
+        setProprietairesData(validData);
         toast({
           title: "Fichier Propriétaires chargé",
-          description: `${data.length} propriétaires importés avec succès.`,
+          description: `${validData.length} propriétaires importés avec succès.`,
         });
       },
     });
@@ -133,10 +147,18 @@ export default function Dashboard() {
 
       // Helper to find owner column flexibly (Propriétaire, Proprietaire, Nom, etc.)
       const getOwnerName = (p: any): string => {
-        if (p['Propriétaire']) return p['Propriétaire'];
-        if (p['Proprietaire']) return p['Proprietaire'];
-        if (p['Nom']) return p['Nom'];
-        if (p['Owner']) return p['Owner'];
+        // Direct matches
+        if (p['Propriétaire'] && p['Propriétaire'].trim()) return p['Propriétaire'];
+        if (p['Proprietaire'] && p['Proprietaire'].trim()) return p['Proprietaire'];
+        if (p['Nom'] && p['Nom'].trim()) return p['Nom'];
+        if (p['Owner'] && p['Owner'].trim()) return p['Owner'];
+        
+        // CSV Specific: The CSV provided has "Propriétaire" as the 4th column (index 3)
+        // Barque, Matricule, Affiliation, Propriétaire
+        // We can try by index if keys are failing due to parsing issues
+        const values = Object.values(p);
+        if (values.length >= 4 && values[3]) return values[3] as string;
+
         // Fallback: find any key that looks like a name
         const key = Object.keys(p).find(k => k.toLowerCase().includes('prop') || k.toLowerCase().includes('nom'));
         return key ? p[key] : 'Inconnu';
@@ -147,6 +169,11 @@ export default function Dashboard() {
         if (p['Barque']) return p['Barque'];
         if (p['Nom Barque']) return p['Nom Barque'];
         if (p['Bateau']) return p['Bateau'];
+        
+        // CSV Specific: 1st column
+        const values = Object.values(p);
+        if (values.length >= 1 && values[0]) return values[0] as string;
+
          const key = Object.keys(p).find(k => k.toLowerCase().includes('barque') || k.toLowerCase().includes('bateau'));
         return key ? p[key] : 'Inconnu';
       };
@@ -154,8 +181,23 @@ export default function Dashboard() {
       historiqueData.forEach(h => {
         // Flexible matricule matching (case insensitive)
         const proprietaire = proprietairesData.find(p => {
-           const pMatricule = p['Matricule'] || Object.values(p)[0]; // Fallback to first column
-           return pMatricule && h.Matricule && pMatricule.toLowerCase() === h.Matricule.toLowerCase();
+           // Try explicit key
+           let pMatricule = p['Matricule'];
+           
+           // Try CSV specific index (2nd column, index 1)
+           if (!pMatricule) {
+             const values = Object.values(p);
+             if (values.length >= 2) pMatricule = values[1] as string;
+           }
+           
+           // Clean and match
+           if (pMatricule && h.Matricule) {
+             // Remove quotes, spaces, newlines
+             const cleanP = pMatricule.replace(/["\n\r]/g, '').trim().toLowerCase();
+             const cleanH = h.Matricule.replace(/["\n\r]/g, '').trim().toLowerCase();
+             return cleanP === cleanH;
+           }
+           return false;
         });
 
         if (proprietaire) {
