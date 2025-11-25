@@ -72,6 +72,14 @@ export default function Dashboard() {
     Papa.parse(file, {
       header: true,
       skipEmptyLines: true,
+      transformHeader: (header) => header.trim(),
+      transform: (value) => {
+        if (typeof value === 'string') {
+          // Replace non-breaking spaces and trim
+          return value.replace(/\u00A0/g, ' ').trim();
+        }
+        return value;
+      },
       complete: (results) => {
         const data = results.data as Proprietaire[];
         console.log("Proprietaires loaded:", data.length);
@@ -92,20 +100,17 @@ export default function Dashboard() {
       const lines = text.split('\n').filter(line => line.trim() !== '');
       
       const data = lines.map(line => {
-        // Original logic: split by ';'
-        // Index 0: Matricule, Index 1: Date (DD/MM/YYYY)
-        const values = line.split(';');
+        // Clean the line of potential invisible characters
+        const cleanLine = line.replace(/\u00A0/g, ' ');
+        
+        const values = cleanLine.split(';');
         const dateStr = values[1] ? values[1].trim() : '';
         const dateParts = dateStr.split('/');
         
         return {
           Matricule: values[0] ? values[0].trim() : '',
           DateMaree: dateStr,
-          Mois: parseInt(dateParts[0], 10) || 0, // Assuming MM/YYYY based on original code context, or is it just MM? Original: parseInt(dateParts[0])
-          // Wait, original code: const dateParts = values[1] ? values[1].trim().split('/') : [];
-          // return { Mois: parseInt(dateParts[0]), Annee: parseInt(dateParts[1]) }
-          // If date is DD/MM/YYYY, this might be wrong if it expects MM/YYYY.
-          // Let's assume the CSV has Month/Year format as per the original code logic structure.
+          Mois: parseInt(dateParts[0], 10) || 0,
           Annee: parseInt(dateParts[1], 10) || 0
         };
       });
@@ -126,14 +131,39 @@ export default function Dashboard() {
       const merged: MergedData[] = [];
       let idCounter = 0;
 
+      // Helper to find owner column flexibly (Propriétaire, Proprietaire, Nom, etc.)
+      const getOwnerName = (p: any): string => {
+        if (p['Propriétaire']) return p['Propriétaire'];
+        if (p['Proprietaire']) return p['Proprietaire'];
+        if (p['Nom']) return p['Nom'];
+        if (p['Owner']) return p['Owner'];
+        // Fallback: find any key that looks like a name
+        const key = Object.keys(p).find(k => k.toLowerCase().includes('prop') || k.toLowerCase().includes('nom'));
+        return key ? p[key] : 'Inconnu';
+      };
+
+      // Helper to find Boat name flexibly
+      const getBoatName = (p: any): string => {
+        if (p['Barque']) return p['Barque'];
+        if (p['Nom Barque']) return p['Nom Barque'];
+        if (p['Bateau']) return p['Bateau'];
+         const key = Object.keys(p).find(k => k.toLowerCase().includes('barque') || k.toLowerCase().includes('bateau'));
+        return key ? p[key] : 'Inconnu';
+      };
+
       historiqueData.forEach(h => {
-        const proprietaire = proprietairesData.find(p => p['Matricule'] === h['Matricule']);
+        // Flexible matricule matching (case insensitive)
+        const proprietaire = proprietairesData.find(p => {
+           const pMatricule = p['Matricule'] || Object.values(p)[0]; // Fallback to first column
+           return pMatricule && h.Matricule && pMatricule.toLowerCase() === h.Matricule.toLowerCase();
+        });
+
         if (proprietaire) {
           merged.push({
-            Barque: proprietaire['Barque'] || 'Inconnu',
+            Barque: getBoatName(proprietaire),
             Matricule: h.Matricule,
             DateMaree: h.DateMaree,
-            Propriétaire: proprietaire['Propriétaire'] || 'Inconnu',
+            Propriétaire: getOwnerName(proprietaire),
             Mois: h.Mois,
             Annee: h.Annee,
             id: `row-${idCounter++}`
