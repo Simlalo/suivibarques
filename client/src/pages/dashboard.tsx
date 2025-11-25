@@ -206,9 +206,13 @@ export default function Dashboard() {
     }
 
     // Format suitable for WhatsApp/SMS
-    const textToCopy = filteredData.map(item => 
-      `⛵ *${item.Barque}* (${item.Matricule})\n📅 ${item.DateMaree}\n👤 ${item.Propriétaire}`
+    const itemsText = filteredData.map(item => 
+      `⛵ *${item.Barque}* (${item.Matricule})\n📅 ${item.DateMaree}`
     ).join("\n\n------------------\n\n");
+
+    const totalText = `📊 *Total des résultats:* ${filteredData.length}`;
+
+    const textToCopy = `${totalText}\n\n${itemsText}`;
 
     navigator.clipboard.writeText(textToCopy).then(() => {
       toast({
